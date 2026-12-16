@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Chat Workspace — DocuMind{% endblock %}
+{% block body_class %}chat-body{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+    <aside id="chat-sidebar" class="chat-sidebar" aria-label="Document filter and chat controls">
+        <div class="sidebar-header">
+            <div class="sidebar-title-row">
+                <h2>Document Scope</h2>
+                <button type="button" id="close-sidebar-btn" class="mobile-only btn-icon" aria-label="Close sidebar">&times;</button>
+            </div>
+            <button type="button" id="new-chat-btn" class="btn btn-secondary btn-full">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>New Chat</span>
+            </button>
+        </div>
+
+        <div class="scope-modes">
+            <label class="scope-option">
+                <input type="radio" name="scope-mode" value="all" checked>
+                <span>All indexed documents (<span id="indexed-count-badge">{{ indexed_count }}</span>)</span>
+            </label>
+            <label class="scope-option">
+                <input type="radio" name="scope-mode" value="selected">
+                <span>Selected documents only</span>
+            </label>
+        </div>
+
+        <div class="sidebar-docs-header">
+            <span>Library ({{ documents|length }})</span>
+            <div class="sidebar-docs-actions">
+                <button type="button" id="select-all-docs-btn" class="text-btn">All</button>
+                <button type="button" id="clear-docs-btn" class="text-btn">None</button>
+            </div>
+        </div>
+
+        <ul id="sidebar-doc-list" class="sidebar-doc-list">
+            {% for doc in documents %}
+            <li class="sidebar-doc-item {% if doc.status != 'indexed' %}is-disabled{% endif %}">
+                <label class="doc-check-label">
+                    <input
+                        type="checkbox"
+                        class="doc-filter-checkbox"
+                        value="{{ doc.id }}"
+                        data-filename="{{ doc.original_filename }}"
+                        {% if doc.status != 'indexed' %}disabled{% endif %}
+                    >
+                    <span class="doc-check-info">
+                        <span class="doc-check-name" title="{{ doc.original_filename }}">{{ doc.original_filename }}</span>
+                        <span class="doc-check-meta">
+                            <span class="file-badge file-badge--{{ doc.file_type }}">{{ doc.file_type|upper }}</span>
+                            {% if doc.status == 'indexed' %}
+                                <span class="muted">{{ doc.chunk_count }} chunks</span>
+                            {% else %}
+                                <span class="badge badge--{{ doc.status }}">{{ doc.get_status_display }}</span>
+                            {% endif %}
+                        </span>
+                    </span>
+                </label>
+            </li>
+            {% empty %}
+            <li class="empty-inline">
+                No documents uploaded yet. <a href="{% url 'dashboard' %}" class="link-accent">Upload files</a>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <div class="sidebar-footer">
+            <a href="{% url 'dashboard' %}" class="btn btn-ghost btn-full">Manage Library</a>
+        </div>
+    </aside>
+
+    <section class="chat-main">
+        <div class="chat-toolbar">
+            <div class="chat-toolbar-left">
+                <button type="button" id="open-sidebar-btn" class="mobile-only btn-icon" aria-label="Open document sidebar">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="3" y1="12" x2="21" y2="12"/>
+                        <line x1="3" y1="6" x2="21" y2="6"/>
+                        <line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                </button>
+                <div>
+                    <h1 class="chat-title" id="chat-session-title">{{ session.title }}</h1>
+                    <p class="chat-scope-summary" id="chat-scope-summary">
+                        Querying all indexed documents ({{ indexed_count }})
+                    </p>
+                </div>
+            </div>
+            <button type="button" id="clear-history-btn" class="btn-icon" title="Clear chat history">
+                Clear History
+            </button>
+        </div>
+
+        <div id="chat-messages" class="chat-messages" aria-live="polite">
+            <div id="chat-welcome" class="chat-welcome">
+                <div class="welcome-card">
+                    <div class="welcome-icon" aria-hidden="true">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                    </div>
+                    <h2>Ask anything about your documents</h2>
+                    <p>
+                        DocuMind retrieves relevant passages from your indexed library using Cohere embeddings and ChromaDB, then synthesizes grounded answers with source citations via Groq.
+                    </p>
+                    {% if indexed_count == 0 %}
+                    <div class="welcome-notice">
+                        You have no indexed documents yet. <a href="{% url 'dashboard' %}" class="link-accent">Go to Dashboard</a> to upload PDF, DOCX, or TXT files.
+                    </div>
+                    {% else %}
+                    <div class="sample-prompts">
+                        <button type="button" class="prompt-chip" data-prompt="Summarize the main topics covered in the selected documents.">
+                            Summarize the main topics
+                        </button>
+                        <button type="button" class="prompt-chip" data-prompt="What key dates, numbers, or metrics are mentioned?">
+                            Extract key metrics &amp; dates
+                        </button>
+                        <button type="button" class="prompt-chip" data-prompt="List the main conclusions or action items.">
+                            List conclusions &amp; action items
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div id="chat-error-banner" class="chat-error-banner hidden" role="alert"></div>
+
+        <form id="chat-form" class="chat-composer" novalidate>
+            <div class="composer-box">
+                <textarea
+                    id="chat-input"
+                    class="composer-input"
+                    rows="1"
+                    maxlength="4000"
+                    placeholder="Ask a question about your uploaded documents..."
+                    aria-label="Ask a question"
+                ></textarea>
+                <button type="submit" id="send-btn" class="btn btn-primary composer-send" aria-label="Send question">
+                    <span>Send</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"/>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="composer-hint">
+                Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line.
+            </div>
+        </form>
+    </section>
+</div>
+
+{{ initial_chat_data|json_script:"initial-chat-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/chat.js' %}"></script>
+{% endblock %}

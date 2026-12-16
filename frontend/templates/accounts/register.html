@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Create Account — DocuMind{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+    <section class="auth-card">
+        <div class="auth-header">
+            <h1>Create your DocuMind account</h1>
+            <p>Your uploaded files, vector index, and chat history stay strictly isolated to your account.</p>
+        </div>
+
+        {% if form.non_field_errors %}
+        <div class="auth-alert" role="alert">
+            {% for error in form.non_field_errors %}
+                <p>{{ error }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'register' %}" class="auth-form" novalidate>
+            {% csrf_token %}
+            {% if next %}
+            <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+
+            <div class="form-field">
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                {{ form.username }}
+                {% if form.username.errors %}
+                <span class="field-error">{{ form.username.errors|striptags }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.email.id_for_label }}">Email <span class="muted">(optional)</span></label>
+                {{ form.email }}
+                {% if form.email.errors %}
+                <span class="field-error">{{ form.email.errors|striptags }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.password1.id_for_label }}">Password</label>
+                {{ form.password1 }}
+                {% if form.password1.errors %}
+                <span class="field-error">{{ form.password1.errors|striptags }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.password2.id_for_label }}">Confirm Password</label>
+                {{ form.password2 }}
+                {% if form.password2.errors %}
+                <span class="field-error">{{ form.password2.errors|striptags }}</span>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full auth-submit">Create Account</button>
+        </form>
+
+        <p class="auth-footer">
+            Already have an account?
+            <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="link-accent">Sign in</a>
+        </p>
+    </section>
+</div>
+{% endblock %}

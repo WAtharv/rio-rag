@@ -1,0 +1,103 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}DocuMind — AI Document Assistant{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="{% url 'dashboard' %}" class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                </span>
+                <span class="brand-name">DocuMind</span>
+            </a>
+
+            <nav class="topnav" aria-label="Main navigation">
+                {% if request.user.is_authenticated %}
+                <a href="{% url 'dashboard' %}" class="nav-link {% if active_page == 'dashboard' %}is-active{% endif %}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7"/>
+                        <rect x="14" y="3" width="7" height="7"/>
+                        <rect x="14" y="14" width="7" height="7"/>
+                        <rect x="3" y="14" width="7" height="7"/>
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+                <a href="{% url 'chat' %}" class="nav-link {% if active_page == 'chat' %}is-active{% endif %}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    </svg>
+                    <span>Chat Workspace</span>
+                </a>
+                {% else %}
+                <a href="{% url 'login' %}" class="nav-link {% if active_page == 'login' %}is-active{% endif %}">Sign In</a>
+                <a href="{% url 'register' %}" class="nav-link {% if active_page == 'register' %}is-active{% endif %}">Create Account</a>
+                {% endif %}
+            </nav>
+
+            <div class="topbar-status">
+                {% if request.user.is_authenticated %}
+                    {% if rag_config.ready %}
+                    <span class="status-pill status-pill--ok" title="Cohere &amp; Groq credentials configured">
+                        <span class="dot"></span> API Ready
+                    </span>
+                    {% else %}
+                    <span class="status-pill status-pill--warn" title="Configure COHERE_API_KEY and GROQ_API_KEY in .env">
+                        <span class="dot"></span> Keys Required
+                    </span>
+                    {% endif %}
+                    <span class="user-pill" title="Signed in as {{ request.user.username }}">
+                        {{ request.user.username }}
+                    </span>
+                    <form method="post" action="{% url 'logout' %}" class="logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-icon">Sign out</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    {% if request.user.is_authenticated and not rag_config.ready %}
+    <div class="config-banner" role="alert">
+        <div class="config-banner-inner">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span>
+                Configuration notice:
+                {% if not rag_config.cohere_configured and not rag_config.groq_configured %}
+                    <code>COHERE_API_KEY</code> and <code>GROQ_API_KEY</code> are not set in <code>.env</code>. Document indexing and Q&amp;A require valid API keys.
+                {% elif not rag_config.cohere_configured %}
+                    <code>COHERE_API_KEY</code> is not set in <code>.env</code>. Document indexing and query embedding require a Cohere API key.
+                {% else %}
+                    <code>GROQ_API_KEY</code> is not set in <code>.env</code>. RAG answer generation requires a Groq API key.
+                {% endif %}
+            </span>
+        </div>
+    </div>
+    {% endif %}
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script src="{% static 'js/app.js' %}"></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

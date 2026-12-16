@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In — DocuMind{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+    <section class="auth-card">
+        <div class="auth-header">
+            <h1>Sign in to DocuMind</h1>
+            <p>Access your private document library and RAG chat workspace.</p>
+        </div>
+
+        {% if form.non_field_errors %}
+        <div class="auth-alert" role="alert">
+            {% for error in form.non_field_errors %}
+                <p>{{ error }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'login' %}" class="auth-form" novalidate>
+            {% csrf_token %}
+            {% if next %}
+            <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+
+            <div class="form-field">
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                {{ form.username }}
+                {% if form.username.errors %}
+                <span class="field-error">{{ form.username.errors|striptags }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-field">
+                <label for="{{ form.password.id_for_label }}">Password</label>
+                {{ form.password }}
+                {% if form.password.errors %}
+                <span class="field-error">{{ form.password.errors|striptags }}</span>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full auth-submit">Sign In</button>
+        </form>
+
+        <p class="auth-footer">
+            New to DocuMind?
+            <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="link-accent">Create an account</a>
+        </p>
+    </section>
+</div>
+{% endblock %}

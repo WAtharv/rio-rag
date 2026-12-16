@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — DocuMind{% endblock %}
+
+{% block content %}
+<div class="container dashboard-page">
+    <section class="page-header">
+        <div>
+            <h1 class="page-title">Document Knowledge Base</h1>
+            <p class="page-subtitle">
+                Upload PDF, DOCX, or TXT files to extract, chunk ({{ chunk_size }} tokens / {{ chunk_overlap }} overlap), embed with <code>{{ rag_config.embedding_model }}</code>, and query in chat.
+            </p>
+        </div>
+        <div class="page-actions">
+            <button type="button" id="trigger-upload-btn" class="btn btn-secondary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <span>Upload Documents</span>
+            </button>
+            <a href="{% url 'chat' %}" class="btn btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span>Open Chat</span>
+            </a>
+        </div>
+    </section>
+
+    <section class="stats-grid" aria-label="Knowledge base statistics">
+        <div class="stat-card">
+            <span class="stat-label">Total Documents</span>
+            <span class="stat-value" id="stat-total-docs">{{ stats.total_documents }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Indexed Documents</span>
+            <span class="stat-value stat-value--success" id="stat-indexed-docs">{{ stats.indexed_documents }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Total Indexed Chunks</span>
+            <span class="stat-value" id="stat-total-chunks">{{ stats.total_chunks }}</span>
+        </div>
+    </section>
+
+    <div class="dashboard-grid">
+        <section class="panel upload-panel">
+            <div class="panel-header">
+                <h2>Upload Documents</h2>
+                <span class="panel-meta">Max {{ max_upload_size_mb }} MB per file</span>
+            </div>
+            <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Drag and drop files here or click to select">
+                <input type="file" id="file-input" class="sr-only" accept=".pdf,.docx,.txt" multiple>
+                <div class="drop-zone-icon" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                </div>
+                <p class="drop-zone-title">Drop PDF, DOCX, or TXT files here</p>
+                <p class="drop-zone-hint">or <span class="link-accent">browse from your computer</span> (multiple files supported)</p>
+            </div>
+
+            <div id="upload-progress-wrap" class="upload-progress-wrap hidden">
+                <div class="upload-progress-header">
+                    <span id="upload-progress-label">Uploading...</span>
+                    <span id="upload-progress-pct">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div id="upload-progress-bar" class="progress-bar" style="width: 0%"></div>
+                </div>
+                <ul id="upload-queue-list" class="upload-queue-list"></ul>
+            </div>
+        </section>
+
+        <section class="panel recent-panel">
+            <div class="panel-header">
+                <h2>Recent Uploads</h2>
+                <span class="panel-meta">Latest 5</span>
+            </div>
+            <ul id="recent-uploads-list" class="recent-list">
+                {% for doc in recent_documents %}
+                <li class="recent-item">
+                    <div class="recent-info">
+                        <span class="file-badge file-badge--{{ doc.file_type }}">{{ doc.file_type|upper }}</span>
+                        <span class="recent-name" title="{{ doc.original_filename }}">{{ doc.original_filename }}</span>
+                    </div>
+                    <div class="recent-meta">
+                        <span class="badge badge--{{ doc.status }}">{{ doc.get_status_display }}</span>
+                        <span class="muted">{{ doc.created_at|date:"M d, H:i" }}</span>
+                    </div>
+                </li>
+                {% empty %}
+                <li class="empty-inline">No documents uploaded yet.</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
+
+    <section class="panel library-panel">
+        <div class="panel-header">
+            <h2>Document Library</h2>
+            <span class="panel-meta" id="library-count-label">{{ documents|length }} file{{ documents|length|pluralize }}</span>
+        </div>
+
+        <div class="table-wrap">
+            <table class="doc-table">
+                <thead>
+                    <tr>
+                        <th>Document</th>
+                        <th>Type</th>
+                        <th>Size</th>
+                        <th>Uploaded</th>
+                        <th>Status</th>
+                        <th>Chunks</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="document-library-body">
+                    {% for doc in documents %}
+                    <tr data-doc-id="{{ doc.id }}">
+                        <td>
+                            <div class="doc-name-cell">
+                                <span class="doc-name" title="{{ doc.original_filename }}">{{ doc.original_filename }}</span>
+                                {% if doc.page_count %}
+                                <span class="doc-submeta">{{ doc.page_count }} page{{ doc.page_count|pluralize }}</span>
+                                {% endif %}
+                                {% if doc.error_message %}
+                                <p class="doc-error-msg">{{ doc.error_message }}</p>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td><span class="file-badge file-badge--{{ doc.file_type }}">{{ doc.file_type|upper }}</span></td>
+                        <td class="muted">{{ doc.human_file_size }}</td>
+                        <td class="muted">{{ doc.created_at|date:"M d, Y H:i" }}</td>
+                        <td><span class="badge badge--{{ doc.status }}">{{ doc.get_status_display }}</span></td>
+                        <td class="mono">{{ doc.chunk_count }}</td>
+                        <td class="text-right">
+                            <div class="row-actions">
+                                {% if doc.status != 'indexed' %}
+                                <button type="button" class="btn-icon btn-reindex" data-id="{{ doc.id }}" title="Retry indexing">
+                                    Re-index
+                                </button>
+                                {% endif %}
+                                <button type="button" class="btn-icon btn-icon--danger btn-delete" data-id="{{ doc.id }}" data-name="{{ doc.original_filename }}" title="Delete document">
+                                    Delete
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr id="empty-library-row">
+                        <td colspan="7" class="empty-table">
+                            No documents in your library yet. Upload a PDF, DOCX, or TXT file above to get started.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    if (window.DocuMindDashboard) {
+        window.DocuMindDashboard.init();
+    }
+});
+</script>
+{% endblock %}
